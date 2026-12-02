@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HASAM Geographic Profiling Viewer | OSINT Structural Psychology Lab</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body { margin: 0; padding: 0; background: #0f1115; color: #e2e8f0; font-family: 'Segoe UI', Meiryo, sans-serif; }
+    #header {
+      background: #161922; padding: 12px 20px; border-bottom: 1px solid #2d3748;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+    }
+    #header h1 { margin: 0; font-size: 16px; letter-spacing: 0.05em; color: #63b3ed; }
+    #header .meta { font-size: 12px; color: #a0aec0; }
+    #map { width: 100%; height: calc(100vh - 54px); }
+    .legend-box {
+      background: rgba(22, 25, 34, 0.92); padding: 12px 15px; border-radius: 6px;
+      border: 1px solid #4a5568; color: #e2e8f0; font-size: 12px; line-height: 1.6;
+      max-width: 280px; box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    .legend-box h4 { margin: 0 0 6px 0; color: #63b3ed; font-size: 13px; border-bottom: 1px solid #2d3748; padding-bottom: 4px; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    .btn-jump {
+      display: inline-block; margin-top: 6px; padding: 4px 8px; background: #2b6cb0;
+      color: #fff; text-decoration: none; border-radius: 4px; font-size: 11px; cursor: pointer; border: none;
+    }
+    .btn-jump:hover { background: #3182ce; }
+  </style>
+</head>
+<body>
+
+<div id="header">
+  <h1>HASAM GEO-PROFILING SYSTEM // 実測衛星・地形解析ビューア</h1>
+  <div class="meta">©2023-2026 Prof.Namako | OSINT Structural Psychology Lab (IQ 315+)</div>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // 初期表示：宮城県南部（大河原町〜七ヶ宿町エリア）
+  const map = L.map('map').setView([38.015, 140.55], 11);
+
+  // 1. 国土地理院 航空写真（衛星・空中写真レイヤー）
+  const gsiPhoto = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
+    attribution: '国土地理院 シームレス空中写真',
+    maxZoom: 18
+  });
+
+  // 2. 国土地理院 標準地図
+  const gsiStd = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+    attribution: '国土地理院 標準地図',
+    maxZoom: 18
+  });
+
+  // 3. 国土地理院 陰影起伏図（山林の谷・斜面・死角解析用）
+  const gsiHillshade = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/hillshademap/{z}/{x}/{y}.png', {
+    attribution: '国土地理院 陰影起伏図',
+    maxZoom: 16
+  });
+
+  // デフォルトで航空写真を表示
+  gsiPhoto.addTo(map);
+
+  // レイヤー切り替えコントロール（右上）
+  const baseMaps = {
+    "🛰️ 航空・衛星写真 (実写)": gsiPhoto,
+    "🗺️ 標準地図 (道路・行政界)": gsiStd,
+    "⛰️ 陰影起伏図 (地形・斜面解析)": gsiHillshade
+  };
+  L.control.layers(baseMaps, null, { collapsed: false }).addTo(map);
+
+  // 公開情報に基づく広域代表座標（プライバシー配慮のため町・駅代表点を使用）
+  const nodes = [
+    {
+      name: "拠点A: 被害者生活圏（横浜市泉区エリア）",
+      coords: [35.4178, 139.4883],
+      color: "#48bb78",
+      desc: "SNS接触の起点。日常環境から電車移動により分離。"
+    },
+    {
+      name: "拠点B: 緩衝・合流ノード（JR柏駅周辺）",
+      coords: [35.8622, 139.9708],
+      color: "#ecc94b",
+      desc: "加害者の20代居住・造園業勤務圏。土地勘を活かした合流エアロック。"
+    },
+    {
+      name: "拠点C: アンカーポイント（宮城県大河原町エリア）",
+      coords: [38.0469, 140.7311],
+      color: "#4299e1",
+      desc: "加害者の現生活拠点。外部から遮断された支配領域。"
+    },
+    {
+      name: "拠点D: 隠蔽・死角領域（宮城県七ヶ宿町山間部）",
+      coords: [37.9897, 140.4086],
+      color: "#f56565",
+      desc: "大河原町から約35km。元林業経験に基づく地形熟知・樹冠遮蔽エリア。"
+    }
+  ];
+
+  // マーカー配置
+  nodes.forEach(node => {
+    L.circleMarker(node.coords, {
+      radius: 9,
+      fillColor: node.color,
+      color: "#ffffff",
+      weight: 2,
+      opacity: 1,
+      fillOpacity: 0.9
+    }).addTo(map).bindPopup(`<b>${node.name}</b><br>${node.desc}`);
+  });
+
+  // 移動ベクトル（広域マクロ動線 ＆ 局所移動動線）
+  const macroLine = L.polyline([nodes[0].coords, nodes[1].coords, nodes[2].coords], {
+    color: '#ecc94b', weight: 2.5, dashArray: '6, 6', opacity: 0.85
+  }).addTo(map);
+
+  const localLine = L.polyline([nodes[2].coords, nodes[3].coords], {
+    color: '#f56565', weight: 3.5, opacity: 0.95
+  }).addTo(map);
+
+  // アンカーポイントからのバッファーゾーン（半径35km圏）
+  L.circle(nodes[2].coords, {
+    radius: 35000,
+    color: '#4299e1',
+    weight: 1.5,
+    fillColor: '#4299e1',
+    fillOpacity: 0.08
+  }).addTo(map).bindTooltip("バッファー／コンフォートゾーン縁辺（約35km圏）");
+
+  // 凡例・視点ジャンプパネル（右下）
+  const legend = L.control({ position: 'bottomright' });
+  legend.onAdd = function () {
+    const div = L.DomUtil.create('div', 'legend-box');
+    div.innerHTML = `
+      <h4>HASAM 空間レイヤー凡例</h4>
+      <div><span class="dot" style="background:#48bb78;"></span>A: 被害者生活圏 (横浜)</div>
+      <div><span class="dot" style="background:#ecc94b;"></span>B: 緩衝・合流ノード (柏)</div>
+      <div><span class="dot" style="background:#4299e1;"></span>C: アンカーポイント (大河原)</div>
+      <div><span class="dot" style="background:#f56565;"></span>D: 隠蔽・死角領域 (七ヶ宿)</div>
+      <div style="margin-top:8px;">
+        <button class="btn-jump" onclick="map.setView([38.015, 140.55], 11)">宮城局所ビュー</button>
+        <button class="btn-jump" onclick="map.setView([36.8, 140.1], 7)">広域マクロビュー</button>
+      </div>
+    `;
+    return div;
+  };
+  legend.addTo(map);
+</script>
+</body>
+</html>
