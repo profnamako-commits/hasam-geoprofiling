@@ -1,152 +1,360 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HASAM Geographic Profiling Viewer | OSINT Structural Psychology Lab</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <style>
-    body { margin: 0; padding: 0; background: #0f1115; color: #e2e8f0; font-family: 'Segoe UI', Meiryo, sans-serif; }
-    #header {
-      background: #161922; padding: 12px 20px; border-bottom: 1px solid #2d3748;
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
-    }
-    #header h1 { margin: 0; font-size: 16px; letter-spacing: 0.05em; color: #63b3ed; }
-    #header .meta { font-size: 12px; color: #a0aec0; }
-    #map { width: 100%; height: calc(100vh - 54px); }
-    .legend-box {
-      background: rgba(22, 25, 34, 0.92); padding: 12px 15px; border-radius: 6px;
-      border: 1px solid #4a5568; color: #e2e8f0; font-size: 12px; line-height: 1.6;
-      max-width: 280px; box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-    }
-    .legend-box h4 { margin: 0 0 6px 0; color: #63b3ed; font-size: 13px; border-bottom: 1px solid #2d3748; padding-bottom: 4px; }
-    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
-    .btn-jump {
-      display: inline-block; margin-top: 6px; padding: 4px 8px; background: #2b6cb0;
-      color: #fff; text-decoration: none; border-radius: 4px; font-size: 11px; cursor: pointer; border: none;
-    }
-    .btn-jump:hover { background: #3182ce; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HASAM GEO-PROFILING 3D - 軌道操作＆エリア色塗り版</title>
+    <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+    <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #0d0d0d; }
+        #map { width: 100%; height: 100%; position: absolute; top: 0; bottom: 0; }
+        
+        /* 左上タイトル */
+        .overlay-title {
+            position: absolute; top: 12px; left: 12px; z-index: 10;
+            background: rgba(13, 13, 13, 0.88); border: 1px solid rgba(255, 68, 68, 0.5);
+            padding: 10px 14px; border-radius: 6px; color: #fff; pointer-events: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+        }
+        .overlay-title h1 { margin: 0; font-size: 14px; color: #ff4444; letter-spacing: 0.04em; }
+        .overlay-title p { margin: 3px 0 0 0; font-size: 10px; color: #bbb; }
+
+        /* 右上レイヤー切替 */
+        .layer-ctrl {
+            position: absolute; top: 12px; right: 12px; z-index: 10;
+            background: rgba(13, 13, 13, 0.88); border: 1px solid rgba(255,255,255,0.15);
+            padding: 4px; border-radius: 6px; display: flex; gap: 4px;
+        }
+        .layer-btn {
+            background: rgba(255,255,255,0.1); border: none; color: #aaa;
+            padding: 6px 10px; font-size: 11px; border-radius: 4px; cursor: pointer;
+        }
+        .layer-btn.active { background: #ff4444; color: #fff; font-weight: bold; }
+
+        /* 左下：拠点ズームショートカット */
+        .node-panel {
+            position: absolute; bottom: 25px; left: 12px; z-index: 10;
+            background: rgba(13, 13, 13, 0.9); border: 1px solid rgba(255,255,255,0.15);
+            padding: 8px; border-radius: 8px; display: flex; flex-direction: column; gap: 5px;
+        }
+        .node-panel-title { font-size: 10px; color: #ff8c00; font-weight: bold; margin-bottom: 2px; }
+        .zoom-btn {
+            background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);
+            color: #fff; padding: 6px 10px; font-size: 11px; border-radius: 4px; cursor: pointer; text-align: left;
+        }
+        .zoom-btn:hover { background: rgba(255, 140, 0, 0.3); border-color: #ff8c00; }
+
+        /* 右下：操作コントロール */
+        .control-panel {
+            position: absolute; bottom: 25px; right: 12px; z-index: 10;
+            background: rgba(13, 13, 13, 0.9); border: 1px solid rgba(255,255,255,0.15);
+            padding: 10px; border-radius: 8px; display: flex; flex-direction: column; gap: 7px;
+            min-width: 195px;
+        }
+        .action-btn {
+            background: #ff8c00; border: none; color: #fff; padding: 9px 12px;
+            font-size: 11px; font-weight: bold; border-radius: 5px; cursor: pointer;
+        }
+        .draw-btn {
+            background: #dc2626; border: none; color: #fff; padding: 9px 12px;
+            font-size: 11px; font-weight: bold; border-radius: 5px; cursor: pointer;
+        }
+        .draw-btn.drawing { background: #10b981; animation: pulse 1.2s infinite; }
+        .reset-btn {
+            background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255,255,255,0.25);
+            color: #ddd; padding: 7px 10px; font-size: 11px; border-radius: 5px; cursor: pointer;
+        }
+        .guide-text { font-size: 9px; color: #aaa; line-height: 1.4; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 5px; }
+
+        /* ドラッグ可能なピン */
+        .custom-marker {
+            width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff;
+            cursor: grab; box-shadow: 0 0 12px rgba(255, 140, 0, 0.9);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 9px; font-weight: bold; color: #fff;
+        }
+        .custom-marker:active { cursor: grabbing; transform: scale(1.2); }
+
+        @keyframes pulse {
+            0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; }
+        }
+    </style>
 </head>
 <body>
 
-<div id="header">
-  <h1>HASAM GEO-PROFILING SYSTEM // 実測衛星・地形解析ビューア</h1>
-  <div class="meta">©2023-2026 Prof.Namako | OSINT Structural Psychology Lab (IQ 315+)</div>
-</div>
+    <div class="overlay-title">
+        <h1>HASAM 3D 軌道制御＆死角エリア分析</h1>
+        <p>Prof.Namako / OSINT Structural Psychology Lab</p>
+    </div>
 
-<div id="map"></div>
+    <div class="layer-ctrl">
+        <button class="layer-btn active" id="btn-sat" onclick="switchLayer('satellite')">航空写真</button>
+        <button class="layer-btn" id="btn-std" onclick="switchLayer('standard')">標準地図</button>
+    </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-  // 初期表示：宮城県南部（大河原町〜七ヶ宿町エリア）
-  const map = L.map('map').setView([38.015, 140.55], 11);
+    <div id="map"></div>
 
-  // 1. 国土地理院 航空写真（衛星・空中写真レイヤー）
-  const gsiPhoto = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
-    attribution: '国土地理院 シームレス空中写真',
-    maxZoom: 18
-  });
+    <!-- 左下：ワンタップ拡大ショートカット -->
+    <div class="node-panel">
+        <div class="node-panel-title">🔍 タップで各地点を3D拡大</div>
+        <button class="zoom-btn" onclick="focusNode(0)">① 横浜市（被害者生活圏）</button>
+        <button class="zoom-btn" onclick="focusNode(1)">② JR柏駅（合流・緩衝点）</button>
+        <button class="zoom-btn" onclick="focusNode(2)">③ 大河原町（アンカー拠点）</button>
+        <button class="zoom-btn" onclick="focusNode(3)">④ 七ヶ宿町（死角・色塗り圏）</button>
+    </div>
 
-  // 2. 国土地理院 標準地図
-  const gsiStd = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
-    attribution: '国土地理院 標準地図',
-    maxZoom: 18
-  });
+    <!-- 右下：軌道・色塗り操作 -->
+    <div class="control-panel">
+        <button class="action-btn" onclick="startFlyAnimation()">🚀 連れ去り軌道アニメーション</button>
+        <button class="draw-btn" id="draw-zone-btn" onclick="toggleDrawMode()">🟥 犯行・死角エリアを色塗り追加</button>
+        <button class="reset-btn" onclick="resetViewport()">🌐 全体俯瞰リセット</button>
+        <div class="guide-text" id="status-guide">
+            ・丸ピンをドラッグすると軌道を自由に動かせます<br>
+            ・ピンをタップするとその地点を3D拡大します
+        </div>
+    </div>
 
-  // 3. 国土地理院 陰影起伏図（山林の谷・斜面・死角解析用）
-  const gsiHillshade = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/hillshademap/{z}/{x}/{y}.png', {
-    attribution: '国土地理院 陰影起伏図',
-    maxZoom: 16
-  });
+    <script>
+        // 4拠点の初期座標（ドラッグで自由に変更可能）
+        const nodes = [
+            { name: '① 横浜市（生活圏）', coords: [139.6380, 35.4437], color: '#3b82f6' },
+            { name: '② JR柏駅（合流点）', coords: [139.9711, 35.8622], color: '#eab308' },
+            { name: '③ 大河原町（拠点）', coords: [140.7408, 38.0469], color: '#f97316' },
+            { name: '④ 七ヶ宿町（現場・死角）', coords: [140.4281, 37.9944], color: '#ef4444' }
+        ];
 
-  // デフォルトで航空写真を表示
-  gsiPhoto.addTo(map);
+        const terrainSource = 'https://xs489works.xsrv.jp/raster-tiles/gsi/gsi-dem-terrain-rgb/{z}/{x}/{y}.png';
 
-  // レイヤー切り替えコントロール（右上）
-  const baseMaps = {
-    "🛰️ 航空・衛星写真 (実写)": gsiPhoto,
-    "🗺️ 標準地図 (道路・行政界)": gsiStd,
-    "⛰️ 陰影起伏図 (地形・斜面解析)": gsiHillshade
-  };
-  L.control.layers(baseMaps, null, { collapsed: false }).addTo(map);
+        const map = new maplibregl.Map({
+            container: 'map',
+            style: {
+                version: 8,
+                sources: {
+                    'ort': {
+                        type: 'raster',
+                        tiles: ['https://cyberjapandata.gsi.go.jp/xyz/ort/{z}/{x}/{y}.jpg'],
+                        tileSize: 256,
+                        attribution: '地理院タイル(航空写真)'
+                    },
+                    'std': {
+                        type: 'raster',
+                        tiles: ['https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png'],
+                        tileSize: 256,
+                        attribution: '地理院タイル(標準地図)'
+                    },
+                    'terrain-gsi': {
+                        type: 'raster-dem',
+                        tiles: [terrainSource],
+                        tileSize: 256,
+                        attribution: '地理院タイル(標高)'
+                    }
+                },
+                layers: [
+                    { id: 'satellite-layer', type: 'raster', source: 'ort', paint: { 'raster-opacity': 1 } },
+                    { id: 'standard-layer', type: 'raster', source: 'std', paint: { 'raster-opacity': 0 } }
+                ]
+            },
+            center: [140.2, 36.8],
+            zoom: 6.5,
+            pitch: 50,
+            bearing: 0,
+            maxZoom: 18
+        });
 
-  // 公開情報に基づく広域代表座標（プライバシー配慮のため町・駅代表点を使用）
-  const nodes = [
-    {
-      name: "拠点A: 被害者生活圏（横浜市泉区エリア）",
-      coords: [35.4178, 139.4883],
-      color: "#48bb78",
-      desc: "SNS接触の起点。日常環境から電車移動により分離。"
-    },
-    {
-      name: "拠点B: 緩衝・合流ノード（JR柏駅周辺）",
-      coords: [35.8622, 139.9708],
-      color: "#ecc94b",
-      desc: "加害者の20代居住・造園業勤務圏。土地勘を活かした合流エアロック。"
-    },
-    {
-      name: "拠点C: アンカーポイント（宮城県大河原町エリア）",
-      coords: [38.0469, 140.7311],
-      color: "#4299e1",
-      desc: "加害者の現生活拠点。外部から遮断された支配領域。"
-    },
-    {
-      name: "拠点D: 隠蔽・死角領域（宮城県七ヶ宿町山間部）",
-      coords: [37.9897, 140.4086],
-      color: "#f56565",
-      desc: "大河原町から約35km。元林業経験に基づく地形熟知・樹冠遮蔽エリア。"
-    }
-  ];
+        map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true }), 'top-left');
 
-  // マーカー配置
-  nodes.forEach(node => {
-    L.circleMarker(node.coords, {
-      radius: 9,
-      fillColor: node.color,
-      color: "#ffffff",
-      weight: 2,
-      opacity: 1,
-      fillOpacity: 0.9
-    }).addTo(map).bindPopup(`<b>${node.name}</b><br>${node.desc}`);
-  });
+        // 初期の赤い四角エリア（七ヶ宿町の現場・死角ゾーン）
+        let coloredSquares = [
+            {
+                type: 'Feature',
+                geometry: {
+                    type: 'Polygon',
+                    coordinates: [[
+                        [140.38, 37.96],
+                        [140.48, 37.96],
+                        [140.48, 38.03],
+                        [140.38, 38.03],
+                        [140.38, 37.96]
+                    ]]
+                }
+            }
+        ];
 
-  // 移動ベクトル（広域マクロ動線 ＆ 局所移動動線）
-  const macroLine = L.polyline([nodes[0].coords, nodes[1].coords, nodes[2].coords], {
-    color: '#ecc94b', weight: 2.5, dashArray: '6, 6', opacity: 0.85
-  }).addTo(map);
+        const markers = [];
 
-  const localLine = L.polyline([nodes[2].coords, nodes[3].coords], {
-    color: '#f56565', weight: 3.5, opacity: 0.95
-  }).addTo(map);
+        map.on('load', () => {
+            // 3D立体地形を有効化
+            map.setTerrain({ source: 'terrain-gsi', exaggeration: 1.5 });
 
-  // アンカーポイントからのバッファーゾーン（半径35km圏）
-  L.circle(nodes[2].coords, {
-    radius: 35000,
-    color: '#4299e1',
-    weight: 1.5,
-    fillColor: '#4299e1',
-    fillOpacity: 0.08
-  }).addTo(map).bindTooltip("バッファー／コンフォートゾーン縁辺（約35km圏）");
+            // 1. 色塗り四角エリア（ポリゴン）レイヤー
+            map.addSource('danger-zones', {
+                type: 'geojson',
+                data: { type: 'FeatureCollection', features: coloredSquares }
+            });
+            map.addLayer({
+                id: 'danger-zones-fill',
+                type: 'fill',
+                source: 'danger-zones',
+                paint: {
+                    'fill-color': '#ef4444',
+                    'fill-opacity': 0.35
+                }
+            });
+            map.addLayer({
+                id: 'danger-zones-outline',
+                type: 'line',
+                source: 'danger-zones',
+                paint: {
+                    'line-color': '#ff2222',
+                    'line-width': 2.5
+                }
+            });
 
-  // 凡例・視点ジャンプパネル（右下）
-  const legend = L.control({ position: 'bottomright' });
-  legend.onAdd = function () {
-    const div = L.DomUtil.create('div', 'legend-box');
-    div.innerHTML = `
-      <h4>HASAM 空間レイヤー凡例</h4>
-      <div><span class="dot" style="background:#48bb78;"></span>A: 被害者生活圏 (横浜)</div>
-      <div><span class="dot" style="background:#ecc94b;"></span>B: 緩衝・合流ノード (柏)</div>
-      <div><span class="dot" style="background:#4299e1;"></span>C: アンカーポイント (大河原)</div>
-      <div><span class="dot" style="background:#f56565;"></span>D: 隠蔽・死角領域 (七ヶ宿)</div>
-      <div style="margin-top:8px;">
-        <button class="btn-jump" onclick="map.setView([38.015, 140.55], 11)">宮城局所ビュー</button>
-        <button class="btn-jump" onclick="map.setView([36.8, 140.1], 7)">広域マクロビュー</button>
-      </div>
-    `;
-    return div;
-  };
-  legend.addTo(map);
-</script>
+            // 2. 連れ去り軌道ライン
+            map.addSource('route-source', {
+                type: 'geojson',
+                data: getRouteGeoJSON()
+            });
+            map.addLayer({
+                id: 'route-line',
+                type: 'line',
+                source: 'route-source',
+                paint: {
+                    'line-color': '#ff8c00',
+                    'line-width': 4,
+                    'line-dasharray': [2, 1]
+                }
+            });
+
+            // 3. ドラッグ＆クリック操作可能なマーカーを設置
+            nodes.forEach((node, index) => {
+                const el = document.createElement('div');
+                el.className = 'custom-marker';
+                el.style.backgroundColor = node.color;
+                el.innerText = index + 1;
+
+                const marker = new maplibregl.Marker({ element: el, draggable: true })
+                    .setLngLat(node.coords)
+                    .setPopup(new maplibregl.Popup({ offset: 15 }).setHTML(`<b>${node.name}</b><br><span style="font-size:11px;">ドラッグで軌道変更可能</span>`))
+                    .addTo(map);
+
+                // ドラッグ中に軌道をリアルタイム再描画
+                marker.on('drag', () => {
+                    const lngLat = marker.getLngLat();
+                    nodes[index].coords = [lngLat.lng, lngLat.lat];
+                    map.getSource('route-source').setData(getRouteGeoJSON());
+                });
+
+                // ピンをクリックしたらその地点に3Dズームイン
+                el.addEventListener('click', () => {
+                    focusNode(index);
+                });
+
+                markers.push(marker);
+            });
+        });
+
+        function getRouteGeoJSON() {
+            return {
+                type: 'Feature',
+                geometry: {
+                    type: 'LineString',
+                    coordinates: nodes.map(n => n.coords)
+                }
+            };
+        }
+
+        // 各地点へ3Dズームイン（拡大）
+        function focusNode(index) {
+            const target = nodes[index];
+            map.flyTo({
+                center: target.coords,
+                zoom: 13.5,
+                pitch: 65,
+                bearing: 20,
+                duration: 2000,
+                essential: true
+            });
+            markers[index].togglePopup();
+        }
+
+        // 四角形（エリア）を自由に追加するモード
+        let isDrawing = false;
+        let tempPoints = [];
+
+        function toggleDrawMode() {
+            isDrawing = !isDrawing;
+            tempPoints = [];
+            const btn = document.getElementById('draw-zone-btn');
+            const guide = document.getElementById('status-guide');
+
+            if (isDrawing) {
+                btn.classList.add('drawing');
+                btn.innerText = '📍 地図の4隅をタップ中 (0/4)';
+                guide.innerHTML = '<b style="color:#10b981;">【色塗りモード中】</b>色をつけたい場所の4つの角を順番にタップしてください。';
+            } else {
+                btn.classList.remove('drawing');
+                btn.innerText = '🟥 犯行・死角エリアを色塗り追加';
+                guide.innerHTML = '・丸ピンをドラッグすると軌道を自由に動かせます<br>・ピンをタップするとその地点を3D拡大します';
+            }
+        }
+
+        map.on('click', (e) => {
+            if (!isDrawing) return;
+            tempPoints.push([e.lngLat.lng, e.lngLat.lat]);
+            const btn = document.getElementById('draw-zone-btn');
+            btn.innerText = `📍 地図の4隅をタップ中 (${tempPoints.length}/4)`;
+
+            if (tempPoints.length === 4) {
+                // 4点を閉じて四角形ポリゴンを作成
+                const polyCoords = [...tempPoints, tempPoints[0]];
+                coloredSquares.push({
+                    type: 'Feature',
+                    geometry: { type: 'Polygon', coordinates: [polyCoords] }
+                });
+                map.getSource('danger-zones').setData({
+                    type: 'FeatureCollection',
+                    features: coloredSquares
+                });
+                toggleDrawMode(); // モード終了
+            }
+        });
+
+        // レイヤー切替
+        function switchLayer(type) {
+            const isSat = type === 'satellite';
+            map.setPaintProperty('satellite-layer', 'raster-opacity', isSat ? 1 : 0);
+            map.setPaintProperty('standard-layer', 'raster-opacity', isSat ? 0 : 1);
+            document.getElementById('btn-sat').classList.toggle('active', isSat);
+            document.getElementById('btn-std').classList.toggle('active', !isSat);
+        }
+
+        // 全体リセット
+        function resetViewport() {
+            map.flyTo({ center: [140.2, 36.8], zoom: 6.5, pitch: 50, bearing: 0, duration: 1800 });
+        }
+
+        // 4拠点を順番に辿る飛行アニメーション
+        function startFlyAnimation() {
+            let step = 0;
+            function flyNext() {
+                if (step >= nodes.length) return;
+                map.flyTo({
+                    center: nodes[step].coords,
+                    zoom: step === 3 ? 13.2 : 10.5,
+                    pitch: 62,
+                    bearing: step * 15 - 15,
+                    duration: 3200,
+                    essential: true
+                });
+                step++;
+                if (step < nodes.length) {
+                    setTimeout(flyNext, 3400);
+                }
+            }
+            flyNext();
+        }
+    </script>
 </body>
 </html>
